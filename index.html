@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 뭐 먹지? - 음식 룰렛</title>
+<style>
+  :root { --orange:#ff7a29; --deep:#c94a08; --yellow:#ffd43b; --cream:#fff3d6; --ivory:#fffaf0; --brown:#44230f; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; color:var(--brown); background:radial-gradient(circle at 15% 10%,#ffe8b0 0,transparent 30%),radial-gradient(circle at 90% 80%,#ffd9bd 0,transparent 35%),var(--ivory); min-height:100vh; overflow-x:hidden; word-break:keep-all; }
+  .deco { position:fixed; font-size:clamp(28px,5vw,64px); opacity:.35; pointer-events:none; animation:float 5s ease-in-out infinite alternate; z-index:-1; }
+  @keyframes float { to { transform:translateY(-18px) rotate(12deg); } }
+  header { text-align:center; padding:28px 16px 8px; }
+  h1 { font-size:clamp(34px,7vw,56px); color:var(--deep); letter-spacing:-1px; text-shadow:0 4px 0 var(--yellow); }
+  header p { margin-top:10px; font-size:clamp(15px,3.8vw,19px); }
+  main { max-width:760px; margin:0 auto; padding:12px 16px 40px; display:flex; flex-direction:column; align-items:center; gap:20px; }
+  .categories { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  button { font:inherit; font-weight:800; color:inherit; cursor:pointer; border:0; touch-action:manipulation; transition:transform .18s, box-shadow .18s, background-color .18s; }
+  button:focus-visible { outline:3px solid var(--brown); outline-offset:3px; }
+  button:disabled { cursor:not-allowed; opacity:.6; }
+  .cat { padding:11px 17px; min-height:44px; border-radius:999px; background:#fff; box-shadow:0 4px 12px rgba(150,80,20,.13); }
+  .cat[aria-pressed="true"] { background:var(--orange); box-shadow:0 5px 14px rgba(255,122,41,.45); }
+  .stage { position:relative; width:min(100%,540px,max(320px,calc(100vh - 290px))); aspect-ratio:1; border-radius:50%; background:var(--deep); padding:3.5%; box-shadow:0 18px 40px rgba(150,70,10,.28); }
+  #wheel { display:block; width:100%; height:100%; border-radius:50%; will-change:transform; }
+  #wheel text { font-weight:800; fill:var(--brown); }
+  .bulb { position:absolute; width:2.2%; height:2.2%; border-radius:50%; background:#fff; transform:translate(-50%,-50%); animation:blink 1.4s steps(1) infinite; }
+  .bulb:nth-of-type(even) { animation-delay:-.7s; }
+  @keyframes blink { 50% { background:var(--yellow); box-shadow:0 0 10px 3px var(--yellow); } }
+  .spinning .bulb { animation-duration:.3s; }
+  .spinning .bulb:nth-of-type(even) { animation-delay:-.15s; }
+  .pointer { position:absolute; top:-3%; left:50%; width:11%; height:13%; margin-left:-5.5%; background:var(--brown); clip-path:polygon(0 0,100% 0,50% 100%); transform-origin:50% 15%; z-index:2; }
+  .pointer.tick { animation:tick .12s ease-out; }
+  @keyframes tick { 40% { transform:rotate(-18deg); } }
+  .hub { position:absolute; inset:41%; display:grid; place-items:center; border-radius:50%; background:#fff; border:5px solid var(--yellow); font-size:clamp(24px,6vw,40px); box-shadow:0 5px 15px rgba(0,0,0,.2); }
+  .spinning .hub span { animation:bounce .45s ease-in-out infinite alternate; }
+  @keyframes bounce { to { transform:scale(1.3) rotate(15deg); } }
+  .spin { width:min(100%,340px); padding:19px; border-radius:22px; font-size:22px; background:linear-gradient(135deg,#ff9a3d,#ffbd2e); box-shadow:0 7px 0 var(--deep),0 14px 24px rgba(200,80,10,.3); }
+  .spin:active:not(:disabled) { transform:translateY(5px); box-shadow:0 2px 0 var(--deep); }
+  @media (hover:hover) { button:hover:not(:disabled) { transform:translateY(-3px); filter:brightness(1.05); } }
+  .info { font-size:14px; text-align:center; }
+  .list { width:100%; background:#fff; border-radius:22px; padding:18px; box-shadow:0 8px 22px rgba(150,80,20,.1); }
+  .list h2 { font-size:16px; margin-bottom:12px; text-align:center; }
+  .list ul { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; list-style:none; }
+  .list li { background:var(--cream); padding:7px 11px; border-radius:12px; font-size:14px; }
+  dialog { position:fixed; inset:0; margin:auto; width:min(92vw,420px); max-height:92vh; border:5px solid var(--yellow); border-radius:30px; padding:30px 22px 24px; background:var(--ivory); color:var(--brown); text-align:center; box-shadow:0 25px 60px rgba(0,0,0,.3); overflow:hidden auto; }
+  dialog[open] { animation:pop .5s cubic-bezier(.2,1.6,.4,1); }
+  dialog::backdrop { background:rgba(60,28,8,.6); }
+  @keyframes pop { from { transform:scale(.5); opacity:0; } }
+  .emoji { font-size:90px; line-height:1.3; animation:bounce .7s ease-in-out 6 alternate; }
+  #resultName { font-size:36px; color:var(--deep); margin:6px 0 4px; }
+  .actions { display:grid; gap:10px; margin-top:22px; position:relative; z-index:1; }
+  .actions button { padding:15px; border-radius:16px; font-size:17px; }
+  #again { background:var(--orange); }
+  #other { background:var(--cream); box-shadow:inset 0 0 0 2px var(--orange); }
+  .confetti { position:absolute; top:-20px; width:9px; height:15px; border-radius:2px; pointer-events:none; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translate(var(--x),560px) rotate(720deg); opacity:0; } }
+  @media (max-width:480px) { header { padding-top:20px; } .cat { padding:9px 13px; font-size:14px; } .stage { width:100%; } }
+  @media (prefers-reduced-motion:reduce) { .deco,.bulb,.emoji,.hub span,.confetti { animation:none !important; } .confetti { display:none; } }
+</style>
+</head>
+<body>
+  <span class="deco" style="left:5%;top:12%" aria-hidden="true">🍜</span>
+  <span class="deco" style="right:6%;top:18%;animation-delay:-2s" aria-hidden="true">🍕</span>
+  <span class="deco" style="left:8%;bottom:14%;animation-delay:-3s" aria-hidden="true">🍣</span>
+  <span class="deco" style="right:9%;bottom:8%;animation-delay:-1s" aria-hidden="true">🍗</span>
+
+  <header>
+    <h1>오늘 뭐 먹지?</h1>
+    <p>🍚 오늘의 메뉴, 룰렛으로 결정해 보세요! 🥢</p>
+  </header>
+
+  <main>
+    <nav class="categories" id="categories" aria-label="음식 카테고리"></nav>
+    <div class="stage" id="stage">
+      <div class="pointer" id="pointer" aria-hidden="true"></div>
+      <svg id="wheel" viewBox="-300 -300 600 600" role="img"></svg>
+      <div class="hub" aria-hidden="true"><span>🍽️</span></div>
+    </div>
+    <button type="button" class="spin" id="spin">🎯 룰렛 돌리기</button>
+    <p class="info" id="status" role="status"></p>
+    <section class="list" aria-labelledby="listTitle">
+      <h2 id="listTitle"></h2>
+      <ul id="menuList"></ul>
+    </section>
+  </main>
+
+  <dialog id="result" aria-labelledby="resultLabel resultName">
+    <div id="confetti" aria-hidden="true"></div>
+    <p id="resultLabel">🎉 오늘의 메뉴는? 🎉</p>
+    <div class="emoji" id="resultEmoji" aria-hidden="true"></div>
+    <h2 id="resultName"></h2>
+    <p>맛있게 드세요!</p>
+    <div class="actions">
+      <button type="button" id="again">🔄 다시 돌리기</button>
+      <button type="button" id="other">📋 다른 메뉴 선택하기</button>
+    </div>
+  </dialog>
+
+<script>
+(() => {
+  "use strict";
+  const parse = s => s.split(",").map(v => { const [name, emoji] = v.split(":"); return { name, emoji }; });
+  const MENUS = {
+    "한식": parse("김치찌개:🍲,된장찌개:🥘,제육볶음:🐷,불고기:🥩,비빔밥:🥗,삼겹살:🥓"),
+    "중식": parse("짜장면:🍜,짬뽕:🌶️,탕수육:🍖,마라탕:🔥,볶음밥:🍛,군만두:🥟"),
+    "일식": parse("초밥:🍣,돈카츠:🍱,라멘:🍜,우동:🥢,규동:🍚,타코야키:🐙"),
+    "양식": parse("파스타:🍝,피자:🍕,스테이크:🥩,리조또:🧀,햄버거:🍔,샐러드:🥗"),
+    "분식": parse("떡볶이:🌶️,순대:🌭,김밥:🍙,라면:🍜,튀김:🍤,쫄면:🥢"),
+    "패스트푸드": parse("치킨:🍗,햄버거:🍔,핫도그:🌭,샌드위치:🥪,감자튀김:🍟,타코:🌮")
+  };
+  // 전체 메뉴는 중복 이름(햄버거)을 한 번만 담습니다.
+  const ALL = [...new Map(Object.values(MENUS).flat().map(m => [m.name, m])).values()];
+  const DATA = { "전체 메뉴": ALL, ...MENUS };
+  const COLORS = ["#ff8a3d", "#fff3d6", "#ffd43b", "#ffffff"];
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = id => document.getElementById(id);
+  const wheel = $("wheel"), stage = $("stage"), spinBtn = $("spin"), dialog = $("result");
+
+  let category = "전체 메뉴", items = ALL, rotation = 0, spinning = false;
+  const recent = [];
+
+  // 0 이상 1 미만의 난수
+  const random = () => window.crypto && crypto.getRandomValues
+    ? crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296
+    : Math.random();
+
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    parent.appendChild(node);
+    return node;
+  }
+
+  // 각도 0도는 12시 방향, 시계 방향으로 증가
+  const point = (deg, r) => {
+    const rad = deg * Math.PI / 180;
+    return `${r * Math.sin(rad)} ${-r * Math.cos(rad)}`;
+  };
+
+  function drawWheel() {
+    const n = items.length, size = 360 / n, many = n > 12;
+    wheel.textContent = "";
+    items.forEach((item, i) => {
+      const colorIndex = (i === n - 1 && n % 4 === 1) ? 2 : i % 4;
+      el("path", { d: `M0 0 L${point(i * size, 300)} A300 300 0 0 1 ${point((i + 1) * size, 300)} Z`, fill: COLORS[colorIndex], stroke: "#e8892f", "stroke-width": 1 }, wheel);
+      const text = el("text", { x: 282, y: 0, "text-anchor": "end", "dominant-baseline": "central", "font-size": many ? 19 : 29, transform: `rotate(${(i + .5) * size - 90})` }, wheel);
+      text.textContent = many ? item.name : `${item.name} ${item.emoji}`;
+    });
+    wheel.setAttribute("aria-label", `${category} 룰렛. 메뉴: ${items.map(m => m.name).join(", ")}`);
+    $("listTitle").textContent = `${category} 후보 ${n}가지`;
+    $("menuList").replaceChildren(...items.map(m => {
+      const li = document.createElement("li");
+      li.textContent = `${m.emoji} ${m.name}`;
+      return li;
+    }));
+  }
+
+  function selectCategory(name) {
+    if (spinning) return;
+    category = name;
+    items = DATA[name];
+    rotation = 0;
+    wheel.style.transform = "rotate(0deg)";
+    document.querySelectorAll(".cat").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.name === name)));
+    drawWheel();
+    $("status").textContent = `${name}를 골랐어요. 룰렛을 돌려 보세요!`.replace(/(한식|중식|일식|양식|분식)를/, "$1을");
+  }
+
+  // 최근에 나온 메뉴 2개는 제외하고 추첨
+  function pickIndex() {
+    const pool = items.map((_, i) => i).filter(i => !recent.includes(items[i].name));
+    return pool[Math.floor(random() * pool.length)];
+  }
+
+  function setBusy(busy) {
+    spinning = busy;
+    stage.classList.toggle("spinning", busy);
+    document.querySelectorAll(".cat, #spin").forEach(b => b.disabled = busy);
+    spinBtn.textContent = busy ? "🌀 두근두근 돌아가는 중…" : "🎯 룰렛 돌리기";
+  }
+
+  function spin() {
+    if (spinning || dialog.open) return;
+    setBusy(true);
+    $("status").textContent = "어떤 메뉴가 나올까요?";
+    const winner = pickIndex();
+    const size = 360 / items.length;
+    // 당첨 칸 안의 임의 지점이 상단 화살표에 오도록 최종 각도를 계산
+    const landing = (winner + .5 + (random() - .5) * .7) * size;
+    const current = rotation % 360;
+    const delta = 360 * (6 + Math.floor(random() * 3)) + ((360 - landing - current) % 360 + 360) % 360;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = reduced ? 800 : 5200;
+    let start = null, lastSlice = -1;
+
+    function frame(now) {
+      if (start === null) start = now;
+      const t = Math.min((now - start) / duration, 1);
+      const angle = current + delta * (1 - Math.pow(1 - t, 4));
+      wheel.style.transform = `rotate(${angle}deg)`;
+      const slice = Math.floor(angle / size);
+      if (slice !== lastSlice) {
+        lastSlice = slice;
+        const p = $("pointer");
+        p.classList.remove("tick");
+        void p.offsetWidth;
+        p.classList.add("tick");
+      }
+      if (t < 1) return requestAnimationFrame(frame);
+      rotation = angle % 360;
+      finish(items[winner]);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function finish(menu) {
+    recent.push(menu.name);
+    if (recent.length > 2) recent.shift();
+    setBusy(false);
+    $("status").textContent = `결과: ${menu.emoji} ${menu.name}`;
+    $("resultEmoji").textContent = menu.emoji;
+    $("resultName").textContent = menu.name;
+    spinBtn.focus({ preventScroll: true });
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    celebrate();
+  }
+
+  function celebrate() {
+    $("confetti").replaceChildren(...Array.from({ length: 60 }, (_, i) => {
+      const c = document.createElement("i");
+      c.className = "confetti";
+      c.style.cssText = `left:${random() * 100}%;background:${["#ff7a29", "#ffd43b", "#ff5d73", "#4ecb8f", "#5aa9ff"][i % 5]};animation-duration:${1.6 + random() * 1.6}s;animation-delay:${random() * .5}s;--x:${(random() - .5) * 120}px`;
+      return c;
+    }));
+  }
+
+  function closeResult() {
+    if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+  }
+
+  Object.keys(DATA).forEach(name => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cat";
+    b.dataset.name = name;
+    b.textContent = name;
+    b.addEventListener("click", () => selectCategory(name));
+    $("categories").appendChild(b);
+  });
+
+  const radius = 48.2;
+  for (let i = 0; i < 24; i++) {
+    const b = document.createElement("i");
+    const a = i * 15 * Math.PI / 180;
+    b.className = "bulb";
+    b.setAttribute("aria-hidden", "true");
+    b.style.left = `${50 + radius * Math.sin(a)}%`;
+    b.style.top = `${50 - radius * Math.cos(a)}%`;
+    stage.appendChild(b);
+  }
+
+  spinBtn.addEventListener("click", spin);
+  $("again").addEventListener("click", () => {
+    closeResult();
+    stage.scrollIntoView({ behavior: "smooth", block: "center" });
+    spin();
+  });
+  $("other").addEventListener("click", () => {
+    closeResult();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector('.cat[aria-pressed="true"]').focus({ preventScroll: true });
+    $("status").textContent = "원하는 카테고리를 선택해 주세요.";
+  });
+
+  selectCategory(category);
+})();
+</script>
+</body>
+</html>
